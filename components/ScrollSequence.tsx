@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { gsap } from "gsap";
@@ -17,7 +18,12 @@ type ScrollSequenceProps = {
   hero?: boolean;
 };
 
-/** Canvas sequence: frame index follows scroll progress in either direction. */
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+const preloadBehind = 5;
+const preloadAhead = 10;
+const keepWithin = 16;
+
+/** Full-viewport image sequence, scrubbed by scroll and loaded in a small sliding window. */
 export function ScrollSequence({ id, title, eyebrow, description, scene, align = "left", hero = false }: ScrollSequenceProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -29,13 +35,15 @@ export function ScrollSequence({ id, title, eyebrow, description, scene, align =
     if (!section || !canvas) return;
     const ctx = canvas.getContext("2d", { alpha: false });
     if (!ctx) return;
+
     let disposed = false;
-    const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-    const manifestUrl = `${basePath}/images/manifest.json`;
-    const images: HTMLImageElement[] = [];
-    let frame = 0;
+    let urls: string[] = [];
+    let currentFrame = 0;
+    let currentProgress = 0;
     let lastDrawn: HTMLImageElement | undefined;
-    const fallback = new Image();
+    const images = new Map<number, HTMLImageElement>();
+    const fallback = new window.Image();
+    fallback.decoding = "async";
     fallback.src = `${basePath}/brand/logo-horizontal.jpg`;
 
     const draw = (image: HTMLImageElement | undefined) => {
@@ -48,89 +56,168 @@ export function ScrollSequence({ id, title, eyebrow, description, scene, align =
         canvas.width = width;
         canvas.height = height;
       }
+
       ctx.fillStyle = "#08060d";
       ctx.fillRect(0, 0, width, height);
       const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
-      const w = image.naturalWidth * scale;
-      const h = image.naturalHeight * scale;
-      ctx.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
+      const sourceWidth = Math.min(image.naturalWidth, width / scale);
+      const sourceHeight = Math.min(image.naturalHeight, height / scale);
+      const focalX = scene === "scene-2" ? 0.68 : 0.5;
+      const sourceX = Math.max(0, Math.min(image.naturalWidth - sourceWidth, image.naturalWidth * focalX - sourceWidth / 2));
+      const sourceY = Math.max(0, (image.naturalHeight - sourceHeight) / 2);
+      ctx.drawImage(image, sourceX, sourceY, sourceWidth, sourceHeight, 0, 0, width, height);
     };
-    const drawFrame = () => {
-      const image = images[frame] || fallback;
-      if (image.complete && image.naturalWidth && image !== lastDrawn) {
-        draw(image);
-        lastDrawn = image;
+
+    const drawCurrentFrame = () => {
+      const exact = images.get(currentFrame);
+      if (exact?.complete && exact.naturalWidth) {
+        if (exact !== lastDrawn) {
+          draw(exact);
+          lastDrawn = exact;
+        }
+        return;
+      }
+      let closest: HTMLImageElement | undefined;
+      let distance = Number.POSITIVE_INFINITY;
+      for (const [index, image] of images) {
+        const nextDistance = Math.abs(index - currentFrame);
+        if (nextDistance < distance && image.complete && image.naturalWidth) {
+          closest = image;
+          distance = nextDistance;
+        }
+      }
+      if (closest && closest !== lastDrawn) {
+        draw(closest);
+        lastDrawn = closest;
+      } else if (!closest && fallback.complete && fallback.naturalWidth && fallback !== lastDrawn) {
+        draw(fallback);
+        lastDrawn = fallback;
       }
     };
-    const resize = () => { lastDrawn = undefined; drawFrame(); };
-    fallback.onload = () => { lastDrawn = undefined; drawFrame(); };
-    window.addEventListener("resize", resize);
 
-    const loadFrames = () => {
-      fetch(manifestUrl)
+    const loadFrame = (index: number) => {
+      if (index < 0 || index >= urls.length || images.has(index)) return;
+      const image = new window.Image();
+      image.decoding = "async";
+      image.onload = () => {
+        if (!disposed && Math.abs(index - currentFrame) <= keepWithin) {
+          lastDrawn = undefined;
+          drawCurrentFrame();
+        }
+      };
+      image.onerror = () => images.delete(index);
+      images.set(index, image);
+      image.src = `${basePath}${urls[index]}`;
+    };
+
+    const preloadAround = (index: number) => {
+      const first = Math.max(0, index - preloadBehind);
+      const last = Math.min(urls.length - 1, index + preloadAhead);
+      for (let frame = first; frame <= last; frame += 1) loadFrame(frame);
+      for (const [frame, image] of images) {
+        if (Math.abs(frame - index) > keepWithin) {
+          image.onload = null;
+          image.onerror = null;
+          image.removeAttribute("src");
+          images.delete(frame);
+        }
+      }
+    };
+
+    fallback.onload = () => {
+      if (currentFrame === 0 && images.size === 0) {
+        draw(fallback);
+        lastDrawn = fallback;
+      }
+    };
+    window.addEventListener("resize", drawCurrentFrame);
+
+    const setProgress = (progress: number) => {
+      currentProgress = progress;
+      currentFrame = urls.length > 1 ? Math.round(progress * (urls.length - 1)) : 0;
+      section.style.setProperty("--sequence-progress", String(progress));
+      section.style.setProperty("--glow-shift", `${(0.5 - progress) * 26}px`);
+      section.style.setProperty("--glow-scale", String(1 + progress * 0.08));
+      section.style.setProperty("--copy-shift", `${(0.5 - progress) * 12}px`);
+      if (progressRef.current) progressRef.current.style.transform = `scaleX(${progress})`;
+      preloadAround(currentFrame);
+      drawCurrentFrame();
+    };
+
+    const loadManifest = () => {
+      fetch(`${basePath}/images/manifest.json`)
         .then((response) => response.ok ? response.json() : null)
         .then((manifest) => {
           if (disposed || !manifest?.[scene]?.frames?.length) return;
-          const urls: string[] = manifest[scene].frames;
-          images.push(...urls.map((url) => {
-            const image = new Image();
-            image.decoding = "async";
-            image.src = `${basePath}${url}`;
-            image.onload = () => { if (images[frame] === image) { lastDrawn = undefined; drawFrame(); } };
-            return image;
-          }));
+          urls = manifest[scene].frames as string[];
+          setProgress(currentProgress);
         })
         .catch(() => undefined);
     };
+
     const loadObserver = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) {
-        loadFrames();
+        loadManifest();
         loadObserver.disconnect();
       }
     }, { rootMargin: "100% 0px" });
     loadObserver.observe(section);
 
-    const trigger = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? null : ScrollTrigger.create({
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const trigger = reduceMotion ? null : ScrollTrigger.create({
       trigger: section,
       start: "top top",
       end: "bottom bottom",
-      scrub: true,
-      onUpdate: (self) => {
-        const nextFrame = images.length > 1 ? Math.round(self.progress * (images.length - 1)) : 0;
-        if (frame !== nextFrame) {
-          frame = nextFrame;
-          lastDrawn = undefined;
-          drawFrame();
-        }
-        if (progressRef.current) progressRef.current.style.transform = `scaleX(${self.progress})`;
-      },
+      scrub: 0.55,
+      onUpdate: (self) => setProgress(self.progress),
     });
-    drawFrame();
+
     return () => {
       disposed = true;
       trigger?.kill();
       loadObserver.disconnect();
-      window.removeEventListener("resize", resize);
-      images.forEach((image) => { image.onload = null; });
+      window.removeEventListener("resize", drawCurrentFrame);
+      for (const image of images.values()) {
+        image.onload = null;
+        image.onerror = null;
+        image.removeAttribute("src");
+      }
+      images.clear();
+      fallback.onload = null;
+      fallback.removeAttribute("src");
     };
   }, [scene]);
 
   return (
-    <section id={id} ref={sectionRef} className={`sequence-section relative min-h-[175vh] scroll-mt-20 ${hero ? "hero-scroll-sequence" : ""}`}>
-      <div className="sticky top-0 flex min-h-screen items-center overflow-hidden py-20">
-        <div className="sequence-glow" aria-hidden="true" />
+    <section
+      id={id}
+      ref={sectionRef}
+      data-align={align}
+      className={`sequence-section relative min-h-[175vh] scroll-mt-20 ${hero ? "hero-scroll-sequence" : ""}`}
+    >
+      <div className="sequence-stage sticky top-0 flex min-h-screen items-center overflow-hidden py-20">
+        <div className="sequence-backdrop absolute inset-0" aria-hidden="true">
+          <canvas ref={canvasRef} className="sequence-canvas absolute inset-0 h-full w-full" />
+          <div className="sequence-particles" />
+          <div className="sequence-glow" />
+          <div className="sequence-vignette" />
+        </div>
         <div className={`sequence-grid relative z-10 mx-auto grid w-full max-w-7xl items-center gap-10 px-5 md:px-10 lg:grid-cols-2 ${align === "right" ? "lg:[&>*:first-child]:order-2" : ""}`}>
           <div className="sequence-copy max-w-xl">
-            <span className="eyebrow"><i />{eyebrow}</span>
+            {hero ? (
+              <div className="hero-brand-block">
+                <Image src={`${basePath}/brand/logo-horizontal.jpg`} alt="AI AGENTS" width={250} height={78} priority className="hero-brand-logo" />
+                <span>VOICE RECEPTIONISTS FOR BUSINESS</span>
+              </div>
+            ) : (
+              <span className="eyebrow"><i />{eyebrow}</span>
+            )}
             {hero ? <h1 className="sequence-hero-title mt-7 font-display font-medium leading-[.98] tracking-[-.065em]">{title}</h1> : <h2 className="mt-6 font-display text-4xl font-medium leading-[1.08] tracking-[-.045em] sm:text-5xl lg:text-6xl">{title}</h2>}
-            <p className="mt-6 max-w-lg text-base leading-8 text-white/60 sm:text-lg">{description}</p>
+            <p className="mt-6 max-w-lg text-base leading-8 text-white/75 sm:text-lg">{description}</p>
             {hero && <div className="mt-9 flex flex-wrap items-center gap-3"><a className="button-primary" href="#contact">Talk about your business <span aria-hidden="true">→</span></a><a className="button-quiet" href="#about">Discover AI AGENTS <span aria-hidden="true">↓</span></a></div>}
-            <div className="mt-9 flex items-center gap-3 text-xs font-semibold uppercase tracking-[.18em] text-white/40"><span className="sequence-line"><i ref={progressRef} /></span> Scroll to explore</div>
+            <div className="mt-9 flex items-center gap-3 text-xs font-semibold uppercase tracking-[.18em] text-white/60"><span className="sequence-line"><i ref={progressRef} /></span> Scroll to explore</div>
           </div>
-          <div className="sequence-frame relative aspect-video overflow-hidden rounded-[1.7rem] border border-white/10 bg-[#08060d] shadow-[0_40px_120px_rgba(104,42,194,.18)]">
-            <canvas ref={canvasRef} className="absolute inset-0 h-full w-full object-cover" aria-label={`${eyebrow} cinematic image sequence`} role="img" />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-white/[.03]" />
-          </div>
+          <div className="sequence-focus-space" aria-hidden="true" />
         </div>
       </div>
     </section>

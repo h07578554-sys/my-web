@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, ArrowUpRight, Check, ChevronDown, Menu, PhoneCall, X } from "lucide-react";
 import { site, navLinks } from "@/lib/site";
 import { Reveal } from "@/components/Reveal";
@@ -23,6 +23,22 @@ export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [formError, setFormError] = useState("");
+  const pageProgressRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    const updateProgress = () => {
+      const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+      const progress = scrollable > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollable)) : 0;
+      if (pageProgressRef.current) pageProgressRef.current.style.transform = `scaleX(${progress})`;
+    };
+    window.addEventListener("scroll", updateProgress, { passive: true });
+    window.addEventListener("resize", updateProgress);
+    updateProgress();
+    return () => {
+      window.removeEventListener("scroll", updateProgress);
+      window.removeEventListener("resize", updateProgress);
+    };
+  }, []);
 
   function submitInquiry(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -42,6 +58,7 @@ export default function Home() {
   }
 
   return <>
+    <div className="page-progress" aria-hidden="true"><span ref={pageProgressRef} /></div>
     <header className="site-header">
       <a href="#home" className="brand-lockup" aria-label="AI AGENTS home"><Image src={`${basePath}/brand/logo-horizontal.jpg`} alt="" width={188} height={58} priority className="brand-wide" /><Image src={`${basePath}/brand/logo-mark.jpg`} alt="" width={48} height={48} priority className="brand-compact" /></a>
       <nav className="desktop-nav" aria-label="Main navigation">{navLinks.slice(1, 7).map((link) => <a key={link.id} href={link.href}>{link.label}</a>)}</nav>
@@ -74,7 +91,7 @@ export default function Home() {
           <Reveal><p className="max-w-md text-base leading-8 text-white/55">Let your AI receptionist pick up the phone, answer common questions, and help with order or reservation inquiries while your team serves the room.</p></Reveal>
         </div>
       </section>
-      <ScrollSequence id="restaurant-sequence" scene="scene-2" eyebrow="02 / RESTAURANTS & CAFÉS" title="Keep the welcome going, even when the kitchen is moving." description="From opening hours and menu questions to reservation and order inquiries, a configured restaurant receptionist can help callers find their next step." align="right" />
+      <ScrollSequence id="restaurant-sequence" scene="scene-2" eyebrow="02 / RESTAURANTS & CAFÉS" title="Keep the welcome going, even when the kitchen is moving." description="From opening hours and menu questions to reservation and order inquiries, a configured restaurant receptionist can help callers find their next step." />
 
       <section id="industries" className="industries-section section-pad scroll-mt-20">
         <div className="mx-auto grid max-w-7xl gap-12 px-5 md:px-10 lg:grid-cols-[.82fr_1.18fr] lg:gap-20">
