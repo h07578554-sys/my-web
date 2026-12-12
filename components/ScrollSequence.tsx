@@ -21,6 +21,7 @@ type ScrollSequenceProps = {
   chapters: SequenceChapter[];
 };
 type FrameSegment = { scene: SceneId; start: number; end: number };
+type SequenceTransition = { start: number; end: number; fromIndex: number };
 
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const preloadBehind = 3;
@@ -65,6 +66,7 @@ export function ScrollSequence({ id, chapters }: ScrollSequenceProps) {
     let disposed = false;
     let urls: string[] = [];
     let segments: FrameSegment[] = [];
+    let transitions: SequenceTransition[] = [];
     let currentFrame = 0;
     let currentPosition = 0;
     let currentProgress = 0;
@@ -111,16 +113,15 @@ export function ScrollSequence({ id, chapters }: ScrollSequenceProps) {
     };
 
     const drawCurrentFrame = () => {
-      const nextSegment = segments.slice(1).find((segment) => currentPosition >= segment.start - 1 && currentPosition <= segment.start);
-      if (nextSegment) {
-        const previousIndex = nextSegment.start - 1;
-        const nextIndex = nextSegment.start;
-        const previousImage = images.get(previousIndex);
-        const nextImage = images.get(nextIndex);
-        if (previousImage?.complete && previousImage.naturalWidth && nextImage?.complete && nextImage.naturalWidth) {
-          const blend = Math.max(0, Math.min(1, currentPosition - previousIndex));
-          draw(previousImage, previousIndex);
-          draw(nextImage, nextIndex, blend, false);
+      const transition = transitions.find((item) => currentPosition >= item.start && currentPosition <= item.end);
+      if (transition) {
+        const fromImage = images.get(transition.fromIndex);
+        const toIndex = Math.round(currentPosition);
+        const toImage = images.get(toIndex);
+        if (fromImage?.complete && fromImage.naturalWidth && toImage?.complete && toImage.naturalWidth) {
+          const blend = Math.max(0, Math.min(1, (currentPosition - transition.start) / (transition.end - transition.start)));
+          draw(fromImage, transition.fromIndex);
+          draw(toImage, toIndex, blend, false);
           lastDrawn = undefined;
           return;
         }
@@ -224,7 +225,7 @@ export function ScrollSequence({ id, chapters }: ScrollSequenceProps) {
       section.style.setProperty("--glow-scale", String(1 + progress * 0.08));
       section.style.setProperty("--copy-shift", `${(0.5 - progress) * 12}px`);
       const edgeFade = Math.max(0, Math.min(1, (1 - progress) / 0.025));
-      canvas.style.opacity = String(0.84 * edgeFade);
+      canvas.style.opacity = String(0.84 * (0.45 + edgeFade * 0.55));
       chapterElements.forEach((element, index) => {
         let opacity = index === activeChapterIndex ? 1 : 0;
         segments.slice(1).forEach((segment, boundaryIndex) => {
@@ -252,6 +253,7 @@ export function ScrollSequence({ id, chapters }: ScrollSequenceProps) {
           if (disposed || !journey?.frames?.length) return;
           urls = journey.frames as string[];
           segments = journey.segments as FrameSegment[];
+          transitions = journey.transitions as SequenceTransition[];
           setProgress(currentProgress);
         })
         .catch(() => undefined);

@@ -1633,6 +1633,18 @@
         "end": 602,
         "scene": "scene-3"
       }
+    ],
+    "transitions": [
+      {
+        "start": 201,
+        "end": 212,
+        "fromIndex": 200
+      },
+      {
+        "start": 402,
+        "end": 413,
+        "fromIndex": 401
+      }
     ]
   }
 }
