@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: ai-agents-web
+    runtime: static
+    branch: main
+    buildCommand: pnpm install --frozen-lockfile && pnpm build
+    staticPublishPath: ./out
