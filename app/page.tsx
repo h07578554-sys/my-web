@@ -17,6 +17,8 @@ const faqs = [
   ["How do we get started?", "Tell us about your business and the calls you receive. We will discuss a suitable setup and the next steps with you."],
 ];
 
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+
 export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -41,7 +43,7 @@ export default function Home() {
 
   return <>
     <header className="site-header">
-      <a href="#home" className="brand-lockup" aria-label="AI AGENTS home"><Image src="/brand/logo-horizontal.jpg" alt="" width={188} height={58} priority className="brand-wide" /><Image src="/brand/logo-mark.jpg" alt="" width={48} height={48} priority className="brand-compact" /></a>
+      <a href="#home" className="brand-lockup" aria-label="AI AGENTS home"><Image src={`${basePath}/brand/logo-horizontal.jpg`} alt="" width={188} height={58} priority className="brand-wide" /><Image src={`${basePath}/brand/logo-mark.jpg`} alt="" width={48} height={48} priority className="brand-compact" /></a>
       <nav className="desktop-nav" aria-label="Main navigation">{navLinks.slice(1, 7).map((link) => <a key={link.id} href={link.href}>{link.label}</a>)}</nav>
       <a className="header-cta" href="#contact">Let’s talk <ArrowUpRight size={15} /></a>
       <button className="mobile-toggle" aria-label={menuOpen ? "Close navigation" : "Open navigation"} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button>
@@ -117,6 +119,6 @@ export default function Home() {
       </div></section>
     </main>
 
-    <footer className="site-footer"><div className="mx-auto max-w-7xl px-5 md:px-10"><div className="footer-main"><div><a href="#home" className="footer-logo"><Image src="/brand/logo-horizontal.jpg" alt="AI AGENTS" width={188} height={58} /></a><p>{site.slogan}</p></div><div className="footer-links"><div><span>EXPLORE</span><a href="#solutions">Solutions</a><a href="#industries">Industries</a><a href="#how-it-works">How it works</a></div><div><span>CONNECT</span><a href={`mailto:${site.email}`}>Email us</a><a href={site.tiktok} target="_blank" rel="noreferrer">TikTok <ArrowUpRight size={13} /></a><a href={site.instagram} target="_blank" rel="noreferrer">Instagram <ArrowUpRight size={13} /></a></div></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} AI AGENTS. All rights reserved.</span><span>Intelligent conversations. Smarter businesses.</span></div></div></footer>
+    <footer className="site-footer"><div className="mx-auto max-w-7xl px-5 md:px-10"><div className="footer-main"><div><a href="#home" className="footer-logo"><Image src={`${basePath}/brand/logo-horizontal.jpg`} alt="AI AGENTS" width={188} height={58} /></a><p>{site.slogan}</p></div><div className="footer-links"><div><span>EXPLORE</span><a href="#solutions">Solutions</a><a href="#industries">Industries</a><a href="#how-it-works">How it works</a></div><div><span>CONNECT</span><a href={`mailto:${site.email}`}>Email us</a><a href={site.tiktok} target="_blank" rel="noreferrer">TikTok <ArrowUpRight size={13} /></a><a href={site.instagram} target="_blank" rel="noreferrer">Instagram <ArrowUpRight size={13} /></a></div></div></div><div className="footer-bottom"><span>© {new Date().getFullYear()} AI AGENTS. All rights reserved.</span><span>Intelligent conversations. Smarter businesses.</span></div></div></footer>
   </>;
 }

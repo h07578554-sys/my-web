@@ -30,12 +30,13 @@ export function ScrollSequence({ id, title, eyebrow, description, scene, align =
     const ctx = canvas.getContext("2d", { alpha: false });
     if (!ctx) return;
     let disposed = false;
-    const manifestUrl = "/images/manifest.json";
+    const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+    const manifestUrl = `${basePath}/images/manifest.json`;
     const images: HTMLImageElement[] = [];
     let frame = 0;
     let lastDrawn: HTMLImageElement | undefined;
     const fallback = new Image();
-    fallback.src = "/brand/logo-horizontal.jpg";
+    fallback.src = `${basePath}/brand/logo-horizontal.jpg`;
 
     const draw = (image: HTMLImageElement | undefined) => {
       if (!image?.complete || !image.naturalWidth) return;
@@ -74,7 +75,7 @@ export function ScrollSequence({ id, title, eyebrow, description, scene, align =
           images.push(...urls.map((url) => {
             const image = new Image();
             image.decoding = "async";
-            image.src = url;
+            image.src = `${basePath}${url}`;
             image.onload = () => { if (images[frame] === image) { lastDrawn = undefined; drawFrame(); } };
             return image;
           }));
