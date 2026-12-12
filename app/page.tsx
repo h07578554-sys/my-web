@@ -26,15 +26,21 @@ export default function Home() {
   const pageProgressRef = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
+    let progressFrame = 0;
     const updateProgress = () => {
-      const scrollable = document.documentElement.scrollHeight - window.innerHeight;
-      const progress = scrollable > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollable)) : 0;
-      if (pageProgressRef.current) pageProgressRef.current.style.transform = `scaleX(${progress})`;
+      if (progressFrame) return;
+      progressFrame = window.requestAnimationFrame(() => {
+        progressFrame = 0;
+        const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+        const progress = scrollable > 0 ? Math.min(1, Math.max(0, window.scrollY / scrollable)) : 0;
+        if (pageProgressRef.current) pageProgressRef.current.style.transform = `scaleX(${progress})`;
+      });
     };
     window.addEventListener("scroll", updateProgress, { passive: true });
     window.addEventListener("resize", updateProgress);
     updateProgress();
     return () => {
+      if (progressFrame) window.cancelAnimationFrame(progressFrame);
       window.removeEventListener("scroll", updateProgress);
       window.removeEventListener("resize", updateProgress);
     };
