@@ -74,7 +74,11 @@ export default function Home() {
     </header>
 
     <main id="main">
-      <ScrollSequence id="home" scene="scene-1" eyebrow="AI VOICE RECEPTIONISTS FOR BUSINESS" title={<>Every call,<br /><span className="text-violet-gradient">a better connection.</span></>} description="Meet a more helpful way to answer your business phone. AI AGENTS creates customized voice receptionists that welcome callers and take care of everyday questions." hero />
+      <ScrollSequence id="home" chapters={[
+        { scene: "scene-1", title: <>Every call,<br /><span className="text-violet-gradient">a better connection.</span></>, description: "Meet a more helpful way to answer your business phone. AI AGENTS creates customized voice receptionists that welcome callers and take care of everyday questions." },
+        { id: "restaurant-sequence", scene: "scene-2", eyebrow: "02 / RESTAURANTS & CAFÉS", title: "Keep the welcome going, even when the kitchen is moving.", description: "From opening hours and menu questions to reservation and order inquiries, a configured restaurant receptionist can help callers find their next step." },
+        { id: "business-network", scene: "scene-3", eyebrow: "03 / ACROSS YOUR BUSINESS", title: "One more way to keep your business in the conversation.", description: "Explore how a voice receptionist can support different customer-facing teams, with the right information and workflows for each business." },
+      ]} />
 
       <section id="about" className="intro-section section-pad scroll-mt-20">
         <div className="mx-auto grid max-w-7xl gap-12 px-5 md:px-10 lg:grid-cols-[.78fr_1.22fr] lg:gap-24">
@@ -97,7 +101,6 @@ export default function Home() {
           <Reveal><p className="max-w-md text-base leading-8 text-white/55">Let your AI receptionist pick up the phone, answer common questions, and help with order or reservation inquiries while your team serves the room.</p></Reveal>
         </div>
       </section>
-      <ScrollSequence id="restaurant-sequence" scene="scene-2" eyebrow="02 / RESTAURANTS & CAFÉS" title="Keep the welcome going, even when the kitchen is moving." description="From opening hours and menu questions to reservation and order inquiries, a configured restaurant receptionist can help callers find their next step." />
 
       <section id="industries" className="industries-section section-pad scroll-mt-20">
         <div className="mx-auto grid max-w-7xl gap-12 px-5 md:px-10 lg:grid-cols-[.82fr_1.18fr] lg:gap-20">
@@ -106,7 +109,6 @@ export default function Home() {
         </div>
       </section>
 
-      <ScrollSequence id="business-network" scene="scene-3" eyebrow="03 / ACROSS YOUR BUSINESS" title="One more way to keep your business in the conversation." description="Explore how a voice receptionist can support different customer-facing teams, with the right information and workflows for each business." />
 
       <section id="how-it-works" className="process-section section-pad scroll-mt-20">
         <div className="mx-auto max-w-7xl px-5 md:px-10"><Reveal><SectionHeading eyebrow="A SIMPLE PLACE TO START" title="From your calls to a more helpful first response." text="A practical, collaborative setup begins with how your business already works." /></Reveal>
